@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import CodeEditor from "./CodeEditor";
-import TestResults from "./TestResults";
+import TestResults, { type TestCaseLabel } from "./TestResults";
+import TestCasesPanel, { type CustomTestCase } from "./TestCasesPanel";
 import SnapshotPanel, { type Snapshot } from "./SnapshotPanel";
 import FeedbackPanel from "./FeedbackPanel";
 import type { Problem } from "@/lib/problems/parser";
@@ -14,19 +15,83 @@ interface ProblemWorkspaceProps {
   problem: Problem;
 }
 
-type SidePanel = "snapshots" | "feedback" | "results";
+type SidePanel = "tests" | "results" | "snapshots" | "feedback";
+
+function customTestsStorageKey(slug: string) {
+  return `leetfleet-custom-tests-${slug}`;
+}
+
+function loadCustomTests(slug: string): CustomTestCase[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(customTestsStorageKey(slug));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as CustomTestCase[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (tc) =>
+        tc.id &&
+        tc.input &&
+        typeof tc.input === "object" &&
+        "expected" in tc
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomTests(slug: string, cases: CustomTestCase[]) {
+  localStorage.setItem(customTestsStorageKey(slug), JSON.stringify(cases));
+}
 
 export default function ProblemWorkspace({ problem }: ProblemWorkspaceProps) {
   const [code, setCode] = useState(problem.starterCode);
+  const [customTestCases, setCustomTestCases] = useState<CustomTestCase[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [runResult, setRunResult] = useState<RunResult | null>(null);
   const [feedback, setFeedback] = useState<FeedbackResponse | null>(null);
   const [feedbackId, setFeedbackId] = useState<string | null>(null);
-  const [sidePanel, setSidePanel] = useState<SidePanel>("results");
+  const [sidePanel, setSidePanel] = useState<SidePanel>("tests");
   const [running, setRunning] = useState(false);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
   const [feedbackLoading, setFeedbackLoading] = useState(false);
+
+  useEffect(() => {
+    setCustomTestCases(loadCustomTests(problem.slug));
+  }, [problem.slug]);
+
+  const handleCustomTestCasesChange = useCallback(
+    (cases: CustomTestCase[]) => {
+      setCustomTestCases(cases);
+      saveCustomTests(problem.slug, cases);
+    },
+    [problem.slug]
+  );
+
+  const testCaseLabels = useMemo((): TestCaseLabel[] => {
+    const builtIn = problem.testCases.map((tc, i) => ({
+      label: `Test ${i + 1}`,
+      source: "builtin" as const,
+      input: tc.input,
+      expected: tc.expected,
+    }));
+    const custom = customTestCases.map((tc, i) => ({
+      label: `Test ${problem.testCases.length + i + 1}`,
+      source: "custom" as const,
+      input: tc.input,
+      expected: tc.expected,
+    }));
+    return [...builtIn, ...custom];
+  }, [problem.testCases, customTestCases]);
+
+  const runnableCustomTests = useMemo(
+    () =>
+      customTestCases.filter(
+        (tc) => Object.keys(tc.input).length > 0 || tc.expected !== null
+      ),
+    [customTestCases]
+  );
 
   const initSession = useCallback(async () => {
     const res = await fetch(`/api/sessions?problemSlug=${problem.slug}`);
@@ -60,7 +125,14 @@ export default function ProblemWorkspace({ problem }: ProblemWorkspaceProps) {
       const res = await fetch("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: problem.slug, code }),
+        body: JSON.stringify({
+          slug: problem.slug,
+          code,
+          customTestCases: runnableCustomTests.map(({ input, expected }) => ({
+            input,
+            expected,
+          })),
+        }),
       });
       const data = await res.json();
       setRunResult(data);
@@ -203,10 +275,11 @@ export default function ProblemWorkspace({ problem }: ProblemWorkspaceProps) {
             <CodeEditor value={code} onChange={setCode} />
           </div>
 
-          <div className="flex h-64 border-t border-zinc-800">
-            <div className="flex border-r border-zinc-800">
+          <div className="flex h-72 flex-col border-t border-zinc-800">
+            <div className="flex border-b border-zinc-800">
               {(
                 [
+                  ["tests", `Tests (${problem.testCases.length + runnableCustomTests.length})`],
                   ["results", "Results"],
                   ["snapshots", `Snapshots (${snapshots.length})`],
                   ["feedback", "Feedback"],
@@ -225,9 +298,20 @@ export default function ProblemWorkspace({ problem }: ProblemWorkspaceProps) {
                 </button>
               ))}
             </div>
-            <div className="flex-1 overflow-auto">
+            <div className="min-h-0 flex-1 overflow-auto">
+              {sidePanel === "tests" && (
+                <TestCasesPanel
+                  builtIn={problem.testCases}
+                  custom={customTestCases}
+                  onCustomChange={handleCustomTestCasesChange}
+                />
+              )}
               {sidePanel === "results" && (
-                <TestResults result={runResult} loading={running} />
+                <TestResults
+                  result={runResult}
+                  loading={running}
+                  testCaseLabels={testCaseLabels}
+                />
               )}
               {sidePanel === "snapshots" && (
                 <SnapshotPanel

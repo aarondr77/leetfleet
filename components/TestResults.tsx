@@ -2,12 +2,55 @@
 
 import type { RunResult } from "@/lib/runner/python";
 
+export interface TestCaseLabel {
+  label: string;
+  source: "builtin" | "custom";
+  input: Record<string, unknown>;
+  expected: unknown;
+}
+
 interface TestResultsProps {
   result: RunResult | null;
   loading: boolean;
+  testCaseLabels?: TestCaseLabel[];
 }
 
-export default function TestResults({ result, loading }: TestResultsProps) {
+function OutputBlock({
+  label,
+  value,
+  tone = "neutral",
+}: {
+  label: string;
+  value: string;
+  tone?: "neutral" | "error";
+}) {
+  return (
+    <div>
+      <p
+        className={`mb-1 text-xs font-medium ${
+          tone === "error" ? "text-red-400" : "text-zinc-500"
+        }`}
+      >
+        {label}
+      </p>
+      <pre
+        className={`overflow-auto rounded p-2 text-xs whitespace-pre-wrap ${
+          tone === "error"
+            ? "bg-red-950/40 text-red-200"
+            : "bg-zinc-950 text-zinc-300"
+        }`}
+      >
+        {value}
+      </pre>
+    </div>
+  );
+}
+
+export default function TestResults({
+  result,
+  loading,
+  testCaseLabels = [],
+}: TestResultsProps) {
   if (loading) {
     return (
       <div className="p-4 text-sm text-zinc-400">Running tests...</div>
@@ -29,10 +72,15 @@ export default function TestResults({ result, loading }: TestResultsProps) {
         <pre className="mt-2 overflow-auto rounded bg-zinc-900 p-3 text-xs text-red-300">
           {result.error}
         </pre>
+        {result.stdout && (
+          <div className="mt-3">
+            <OutputBlock label="Program output" value={result.stdout} />
+          </div>
+        )}
         {result.stderr && (
-          <pre className="mt-2 overflow-auto rounded bg-zinc-900 p-3 text-xs text-zinc-400">
-            {result.stderr}
-          </pre>
+          <div className="mt-3">
+            <OutputBlock label="Stderr" value={result.stderr} tone="error" />
+          </div>
         )}
       </div>
     );
@@ -50,47 +98,98 @@ export default function TestResults({ result, loading }: TestResultsProps) {
         <span className="text-xs text-zinc-500">{result.runtimeMs}ms</span>
       </div>
       <div className="space-y-2">
-        {result.results.map((r) => (
-          <div
-            key={r.index}
-            className={`rounded border p-3 text-sm ${
-              r.passed
-                ? "border-green-800 bg-green-950/30"
-                : "border-red-800 bg-red-950/30"
-            }`}
-          >
-            <div className="flex items-center gap-2 font-medium">
-              <span
-                className={r.passed ? "text-green-400" : "text-red-400"}
-              >
-                {r.passed ? "PASS" : "FAIL"}
-              </span>
-              <span className="text-zinc-400">Test {r.index + 1}</span>
-            </div>
-            {!r.passed && (
-              <div className="mt-2 space-y-1 text-xs text-zinc-400">
-                <div>
-                  Expected:{" "}
-                  <code className="text-zinc-300">
-                    {JSON.stringify(r.expected)}
+        {result.results.map((r) => {
+          const meta = testCaseLabels[r.index];
+          const hasStdout = Boolean(r.stdout?.trim());
+          const hasStderr = Boolean(r.stderr?.trim());
+
+          return (
+            <div
+              key={r.index}
+              className={`rounded border p-3 text-sm ${
+                r.passed
+                  ? "border-green-800 bg-green-950/30"
+                  : "border-red-800 bg-red-950/30"
+              }`}
+            >
+              <div className="flex items-center gap-2 font-medium">
+                <span
+                  className={r.passed ? "text-green-400" : "text-red-400"}
+                >
+                  {r.passed ? "PASS" : "FAIL"}
+                </span>
+                <span className="text-zinc-400">
+                  {meta?.label ?? `Test ${r.index + 1}`}
+                </span>
+                {meta?.source === "custom" && (
+                  <span className="rounded bg-violet-950 px-1.5 py-0.5 text-xs text-violet-300">
+                    custom
+                  </span>
+                )}
+              </div>
+
+              {meta && (
+                <div className="mt-2 text-xs text-zinc-500">
+                  Input:{" "}
+                  <code className="text-zinc-400">
+                    {JSON.stringify(meta.input)}
                   </code>
                 </div>
-                <div>
-                  Got:{" "}
-                  <code className="text-zinc-300">
+              )}
+
+              <div className="mt-2 space-y-2 text-xs">
+                <div className="text-zinc-400">
+                  Return value:{" "}
+                  <code className="text-zinc-200">
                     {r.actual !== null
                       ? JSON.stringify(r.actual)
                       : "null"}
                   </code>
                 </div>
+
+                {!r.passed && (
+                  <div className="text-zinc-400">
+                    Expected:{" "}
+                    <code className="text-zinc-200">
+                      {JSON.stringify(r.expected)}
+                    </code>
+                  </div>
+                )}
+
                 {r.error && (
                   <div className="text-red-300">Error: {r.error}</div>
                 )}
+
+                {hasStdout && (
+                  <OutputBlock label="Printed output" value={r.stdout.trim()} />
+                )}
+
+                {hasStderr && (
+                  <OutputBlock
+                    label="Stderr"
+                    value={r.stderr.trim()}
+                    tone="error"
+                  />
+                )}
               </div>
-            )}
-          </div>
-        ))}
+            </div>
+          );
+        })}
       </div>
+
+      {(result.stdout || result.stderr) && (
+        <div className="mt-4 space-y-2 border-t border-zinc-800 pt-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+            Global output
+          </p>
+          {result.stdout && (
+            <OutputBlock label="Program output" value={result.stdout} />
+          )}
+          {result.stderr && (
+            <OutputBlock label="Stderr" value={result.stderr} tone="error" />
+          )}
+        </div>
+      )}
     </div>
   );
 }
