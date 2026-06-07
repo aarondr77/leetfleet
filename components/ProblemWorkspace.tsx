@@ -46,6 +46,7 @@ function saveCustomTests(slug: string, cases: CustomTestCase[]) {
 
 export default function ProblemWorkspace({ problem }: ProblemWorkspaceProps) {
   const [code, setCode] = useState(problem.starterCode);
+  const [codeReady, setCodeReady] = useState(false);
   const [customTestCases, setCustomTestCases] = useState<CustomTestCase[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -57,9 +58,46 @@ export default function ProblemWorkspace({ problem }: ProblemWorkspaceProps) {
   const [snapshotLoading, setSnapshotLoading] = useState(false);
   const [feedbackLoading, setFeedbackLoading] = useState(false);
 
+  const saveSolution = useCallback(
+    async (codeToSave: string) => {
+      await fetch("/api/solutions", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ problemSlug: problem.slug, code: codeToSave }),
+      });
+    },
+    [problem.slug]
+  );
+
   useEffect(() => {
     setCustomTestCases(loadCustomTests(problem.slug));
   }, [problem.slug]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadSavedCode() {
+      setCodeReady(false);
+      setCode(problem.starterCode);
+
+      try {
+        const res = await fetch(`/api/solutions?problemSlug=${problem.slug}`);
+        const data = await res.json();
+        if (!cancelled && data.solution?.code) {
+          setCode(data.solution.code);
+        }
+      } finally {
+        if (!cancelled) {
+          setCodeReady(true);
+        }
+      }
+    }
+
+    loadSavedCode();
+    return () => {
+      cancelled = true;
+    };
+  }, [problem.slug, problem.starterCode]);
 
   const handleCustomTestCasesChange = useCallback(
     (cases: CustomTestCase[]) => {
@@ -136,6 +174,7 @@ export default function ProblemWorkspace({ problem }: ProblemWorkspaceProps) {
       });
       const data = await res.json();
       setRunResult(data);
+      await saveSolution(code);
     } finally {
       setRunning(false);
     }
@@ -272,7 +311,13 @@ export default function ProblemWorkspace({ problem }: ProblemWorkspaceProps) {
 
         <div className="flex w-3/5 flex-col">
           <div className="flex-1 min-h-0">
-            <CodeEditor value={code} onChange={setCode} />
+            {codeReady ? (
+              <CodeEditor value={code} onChange={setCode} />
+            ) : (
+              <div className="flex h-full items-center justify-center text-sm text-zinc-500">
+                Loading saved solution...
+              </div>
+            )}
           </div>
 
           <div className="flex h-72 flex-col border-t border-zinc-800">
