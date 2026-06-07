@@ -66,20 +66,24 @@ export default function TestResults({
   }
 
   if (result.error && result.results.length === 0) {
+    const stderr = result.stderr?.trim() ?? "";
+    const showStderrSeparately =
+      stderr.length > 0 && stderr !== result.error.trim();
+
     return (
       <div className="p-4">
         <p className="text-sm font-medium text-red-400">Execution Error</p>
-        <pre className="mt-2 overflow-auto rounded bg-zinc-900 p-3 text-xs text-red-300">
+        <pre className="mt-2 overflow-auto rounded bg-zinc-900 p-3 text-xs text-red-300 whitespace-pre-wrap">
           {result.error}
         </pre>
-        {result.stdout && (
+        {result.stdout?.trim() && (
           <div className="mt-3">
-            <OutputBlock label="Program output" value={result.stdout} />
+            <OutputBlock label="Program output" value={result.stdout.trim()} />
           </div>
         )}
-        {result.stderr && (
+        {showStderrSeparately && (
           <div className="mt-3">
-            <OutputBlock label="Stderr" value={result.stderr} tone="error" />
+            <OutputBlock label="Stderr" value={stderr} tone="error" />
           </div>
         )}
       </div>

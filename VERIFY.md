@@ -6,6 +6,7 @@ Automated tests passed during implementation (build, validate-problems, API rout
 
 - [ ] `.env` contains a valid `ANTHROPIC_API_KEY`
 - [ ] `python3 --version` works in your terminal
+- [ ] `npm run setup-python` completes and `.venv/bin/python -c "import requests"` works
 - [ ] `npm run dev` starts without errors at http://localhost:3000
 
 ## Problem List

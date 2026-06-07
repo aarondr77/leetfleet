@@ -14,13 +14,14 @@ A personal LeetCode-style practice platform with AI-powered tutoring. Capture co
 
 ```bash
 npm install
+npm run setup-python   # creates .venv and installs requests
 cp .env.example .env   # add your ANTHROPIC_API_KEY
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Requires Python 3 on your PATH.
+Requires Python 3 on your PATH. LeetFleet uses `.venv/bin/python` when present; otherwise it falls back to `python3`.
 
 ## Adding Problems
 

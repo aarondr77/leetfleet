@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+/.venv
 /.pnp
 .pnp.*
 .yarn/*
@@ -37,6 +38,9 @@ yarn-error.log*
 # local database
 leetfleet.db
 leetfleet.db-journal
+
+# saved solutions
+/solutions/
 
 # vercel
 .vercel

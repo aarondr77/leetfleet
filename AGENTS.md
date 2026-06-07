@@ -25,7 +25,7 @@ LeetFleet is a local-first LeetCode-style practice app with AI tutoring via code
 npm run dev
 ```
 
-Requires `ANTHROPIC_API_KEY` in `.env` for feedback features. Python 3 must be on PATH for test execution.
+Requires `ANTHROPIC_API_KEY` in `.env` for feedback features. Run `npm run setup-python` once to create `.venv` with `requests`; the test runner prefers `.venv/bin/python` when present.
 
 ## Conventions
 
