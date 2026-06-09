@@ -161,7 +161,14 @@ export default function TestResults({
                 )}
 
                 {r.error && (
-                  <div className="text-red-300">Error: {r.error}</div>
+                  <div>
+                    <p className="mb-1 text-xs font-medium text-red-400">
+                      Traceback
+                    </p>
+                    <pre className="overflow-auto rounded bg-red-950/40 p-2 text-xs text-red-200 whitespace-pre-wrap">
+                      {r.error.trim()}
+                    </pre>
+                  </div>
                 )}
 
                 {hasStdout && (
